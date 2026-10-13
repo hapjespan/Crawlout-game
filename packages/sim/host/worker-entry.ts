@@ -1,6 +1,6 @@
 // Web Worker-entry voor de sim. Dit is de enige plek met een klok: de timer roept step() aan.
 // Staat bewust buiten packages/sim/src, dus buiten de determinisme-lint; de sim zelf blijft klokloos.
-// Gebruik vanuit de client: new Worker(new URL('@crawlout/sim/worker', import.meta.url), { type: 'module' }).
+// Gebruik vanuit de client (Vite): import SimWorker from '@crawlout/sim/worker?worker'; const w = new SimWorker();
 import { TICK_MS } from '@crawlout/protocol';
 import { createSimWorkerCore } from '../src/worker.js';
 import type { SimWorkerInbound, SimWorkerOutbound } from '../src/worker.js';
