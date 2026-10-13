@@ -13,3 +13,5 @@ export { ANIM_IDLE, ANIM_WALK } from './systems/movement.js';
 export { STATE_FORMAT_VERSION } from './state.js';
 export type { SpawnUnitSpec, UnitView } from './sim.js';
 export { Sim, createSim, deserialize } from './sim.js';
+export type { SimWorkerCore, SimWorkerInbound, SimWorkerOutbound, SimWorkerPort } from './worker.js';
+export { createSimWorkerCore } from './worker.js';
