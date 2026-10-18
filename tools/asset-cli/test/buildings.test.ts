@@ -1,5 +1,4 @@
 // Building variants (assets/src/buildings/variants.json): config, budgets and the generated buildings.
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getBounds } from '@gltf-transform/functions';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -49,7 +48,7 @@ describe('variants.json', () => {
 
   it('verwijst alleen naar bestaande bronnen, bronmaterialen en effen materialen', () => {
     // parseVariants controleert de verwijzingen; een kapotte verwijzing gooit een fout met het pad.
-    expect(() => parseVariants(JSON.parse(readFileSync(variantsPath, 'utf8')))).not.toThrow();
+    expect(() => parseVariants(readSplitJson(variantsPath))).not.toThrow();
   });
 
   it('weigert een onbekende bron, een onbekend materiaal en een ontbrekend team-materiaal', () => {
