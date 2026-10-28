@@ -62,7 +62,9 @@ describe('worker-schil', () => {
   it('dump en load geven dezelfde hash; fouten komen terug als bericht', () => {
     const { core, out } = harness();
     core.receive({ kind: 'bundle', bundle: bundle(0) });
-    expect(out[0]!.msg.kind).toBe('error');
+    expect(out[0]!.msg).toMatchObject({ kind: 'error', request: 'bundle' });
+    core.receive({ kind: 'dump' });
+    expect(out[1]!.msg).toMatchObject({ kind: 'error', request: 'dump' });
     core.receive({ kind: 'init', init: testInit(3) });
     core.receive({ kind: 'bundle', bundle: bundle(0) });
     core.step();

@@ -26,7 +26,8 @@ async function main(): Promise<void> {
   wirePlacement(ctx);
   wireHud(ctx);
   wireInput(ctx);
-  exposeDevApi(ctx);
+  // Dev only: window.crawlout.revealAll is a one-line maphack in PvP. The browser tests run against the dev server.
+  if (import.meta.env.DEV) exposeDevApi(ctx);
 }
 
 main().catch((err: unknown) => {

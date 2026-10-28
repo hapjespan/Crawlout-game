@@ -33,10 +33,7 @@ describe('BundleFeed', () => {
     expect(frames(feed.push(b(0)))).toEqual([0]);
     expect(feed.push(b(2))).toEqual([]);
     expect(feed.push(b(3))).toEqual([]);
-    expect(feed.gapAt).toBe(1);
-    expect(feed.released).toBe(0);
     expect(frames(feed.push(b(1)))).toEqual([1, 2, 3]);
-    expect(feed.gapAt).toBeUndefined();
     expect(frames(feed.push(b(4)))).toEqual([4]);
   });
 

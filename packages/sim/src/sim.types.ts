@@ -43,7 +43,8 @@ export interface UnitView {
   readonly claimProgress: number;
 }
 
-export type WinReason = 'destruction' | 'dominance' | 'surrender' | 'project';
+/** 'draw': every remaining player fell in the same tick; playerId is then no player (DRAW_WINNER). */
+export type WinReason = 'destruction' | 'dominance' | 'surrender' | 'project' | 'draw';
 
 export interface SimWinner {
   readonly playerId: number;

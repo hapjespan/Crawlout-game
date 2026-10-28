@@ -29,7 +29,13 @@ import {
 import { LoopbackRelay, type RelayTransport } from '@crawlout/relay/browser';
 import type { SimEnv } from '@crawlout/sim';
 import type { SimWorkerInbound } from '@crawlout/sim';
-import { modeParam, type SessionEvents, type SessionLobbyRequest } from './sessionLobby.js';
+import {
+  factionParam,
+  knownFaction,
+  modeParam,
+  type SessionEvents,
+  type SessionLobbyRequest,
+} from './sessionLobby.js';
 import { envOfInit, initFromStart } from './sessionEnv.js';
 import SimWorker from '@crawlout/sim/worker?worker';
 import type { SimWorkerOutbound } from '@crawlout/sim';
@@ -40,16 +46,6 @@ import { dataVersionError } from '../net/dataVersion.js';
 import { getClientId, netOptionsFromSearch, type WsNetOptions } from '../net/params.js';
 import { ReconnectingTransport } from '../net/reconnectingTransport.js';
 import { BundleFeed, base64ToBuffer, bufferToBase64 } from '../net/resync.js';
-
-/** A faction key if the data knows it, else the default (dwellers). */
-function knownFaction(data: GameData, wanted: string | null | undefined): string {
-  return data.factions.find((f) => f.key === wanted)?.key ?? 'dwellers';
-}
-
-/** A faction key from a URL parameter if the data knows it, else the default (dwellers). */
-function factionParam(data: GameData, name: 'faction' | 'aifaction'): string {
-  return knownFaction(data, new URLSearchParams(window.location.search).get(name));
-}
 
 export interface SessionOptions {
   /** This player's faction; default `?faction=`. */
@@ -148,10 +144,13 @@ export function startSession(
     [];
 
   const emitStall = (): void => {
+    // Our own lost connection or resync is not a wait on the others; the connection overlay already says so.
     const local =
       started &&
       !disposed &&
-      (!connected || awaitingResync || performance.now() - lastProgress > LOCAL_STALL_MS);
+      connected &&
+      !awaitingResync &&
+      performance.now() - lastProgress > LOCAL_STALL_MS;
     const others = roster.filter((p) => !p.ai && p.playerId !== you).map((p) => p.playerId);
     const notice =
       relayStall && relayStall.waitingFor.length > 0
@@ -166,6 +165,10 @@ export function startSession(
   };
 
   const hashLog = new Map<number, number>();
+
+  // lastFrame < 0: no state yet. After a reload mid-match the first `start` builds a frame-0 sim until the resync
+  // lands; a command or query now would run against that empty sim (a command with frame 0 in the real match).
+  const hasLiveState = (): boolean => started && !disposed && !awaitingResync && lastFrame >= 0;
 
   worker.onmessage = (ev: MessageEvent<SimWorkerOutbound>) => {
     const msg = ev.data;
@@ -198,6 +201,7 @@ export function startSession(
     } else if (msg.kind === 'fog') {
       events.onFog?.(msg.mask);
     } else if (msg.kind === 'error') {
+      if (msg.request === 'dump') dumpWaiters.shift(); // no state will come for this waiter; keep the rest in step
       events.onError(msg.message);
     }
   };
@@ -221,9 +225,11 @@ export function startSession(
       you: msg.you ?? null,
       ...(msg.settings ? { mode: msg.settings.mode } : {}),
     });
+    // Only the host (lowest human playerId) may set the map; the others wait for it.
+    const host = msg.players.every((p) => p.ai || p.playerId >= msg.you);
     if (manualLobby) {
       // The player drives the lobby; only the map is ours to set (one map, the one this client loaded).
-      if (msg.map !== map.grid.id) link.send({ kind: 'setMap', map: map.grid.id });
+      if (host && msg.map !== map.grid.id) link.send({ kind: 'setMap', map: map.grid.id });
       return;
     }
     const humans = msg.players.filter((p) => !p.ai);
@@ -238,7 +244,7 @@ export function startSession(
     if (key === lobbyKeyReadied) return;
     if (msg.map !== map.grid.id) {
       lobbyKeyReadied = key;
-      link.send({ kind: 'setMap', map: map.grid.id });
+      if (host) link.send({ kind: 'setMap', map: map.grid.id });
       return;
     }
     if (net.ai && !aiRequested && !msg.players.some((p) => p.ai)) {
@@ -277,7 +283,14 @@ export function startSession(
         you = msg.you;
         roster = msg.players;
         faction = msg.players.find((p) => p.playerId === you)?.faction ?? null;
-        const init = initFromStart(data, map, msg);
+        let init: ReturnType<typeof initFromStart>;
+        try {
+          init = initFromStart(data, map, msg);
+        } catch (e) {
+          // the relay passes lobby strings through unchecked: an unknown faction from another client lands here
+          events.onError(e instanceof Error ? e.message : String(e));
+          return;
+        }
         env = envOfInit(init);
         if (started) {
           // Second start (same seed): this is a reconnect. Keep the worker, hold live bundles until the state arrives.
@@ -439,17 +452,17 @@ export function startSession(
     },
     survivalZones: () => env?.map.survival?.zones,
     sendCommand(type, payload) {
-      if (disposed || you < 0 || awaitingResync) return;
+      if (you < 0 || !hasLiveState()) return;
       link.send({
         kind: 'command',
         command: { frame: lastFrame + 1, playerId: you, seq: seq++, type, payload },
       });
     },
     requestStatus() {
-      if (started && !disposed && !awaitingResync) post({ kind: 'query', playerId: you });
+      if (hasLiveState()) post({ kind: 'query', playerId: you });
     },
     requestFog() {
-      if (started && !disposed && !awaitingResync) post({ kind: 'fog', playerId: you });
+      if (hasLiveState()) post({ kind: 'fog', playerId: you });
     },
     revealAll(on) {
       if (started && !disposed) post({ kind: 'viewer', viewer: on ? null : you });

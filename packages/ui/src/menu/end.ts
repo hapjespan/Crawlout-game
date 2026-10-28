@@ -13,22 +13,27 @@ export interface MatchEndOptions {
    * headquarters is gone). Replaces the "door ..." line with its own text and "Verloren" with "Overrompeld".
    */
   survival?: 'survived' | 'overrun';
+  /** Every remaining player fell in the same tick: "Gelijkspel", no "door ..." line. */
+  draw?: boolean;
   /** "Terug naar menu". */
   onMenu(): void;
   skin?: HudSkin;
   skinOn?: boolean;
 }
 
+function endText(props: MatchEndOptions): { title: string; sub: string } {
+  if (props.survival === 'survived')
+    return { title: 'Gewonnen', sub: 'De laatste golf is verslagen: jullie hebben het overleefd.' };
+  if (props.survival === 'overrun')
+    return { title: 'Overrompeld', sub: 'Alle hoofdkwartieren zijn gevallen.' };
+  if (props.draw) return { title: 'Gelijkspel', sub: 'Iedereen viel in hetzelfde moment.' };
+  return { title: props.won ? 'Gewonnen' : 'Verloren', sub: `door ${props.how}.` };
+}
+
 function MatchEnd(props: MatchEndOptions): ComponentChild {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => button.current?.focus({ preventScroll: true }), []);
-  const title = props.survival === 'overrun' ? 'Overrompeld' : props.won ? 'Gewonnen' : 'Verloren';
-  const sub =
-    props.survival === 'survived'
-      ? 'De laatste golf is verslagen: jullie hebben het overleefd.'
-      : props.survival === 'overrun'
-        ? 'Alle hoofdkwartieren zijn gevallen.'
-        : `door ${props.how}.`;
+  const { title, sub } = endText(props);
   return h(
     'div',
     { class: 'co-hud co-m-endroot', lang: 'nl' },

@@ -155,6 +155,32 @@ describe('instellingen en AI', () => {
     expect(h.of('a', 'error').at(-1)?.message).toMatch(/gestart/);
   });
 
+  it('start renumbers playerIds to 0..n-1 when the host or an AI left a gap (the sim needs them dense)', () => {
+    const h = harness();
+    h.say('a', { kind: 'join', roomId: 'r', name: 'A' });
+    h.say('b', { kind: 'join', roomId: 'r', name: 'B', clientId: 'client-bbbbbbbb' });
+    h.say('c', { kind: 'join', roomId: 'r', name: 'C' });
+    h.say('a', { kind: 'leave' });
+    h.say('b', { kind: 'ready', ready: true });
+    h.say('c', { kind: 'ready', ready: true });
+    const start = h.of('b', 'start').at(-1)!;
+    expect(start.players.map((p) => [p.playerId, p.name])).toEqual([
+      [0, 'B'],
+      [1, 'C'],
+    ]);
+    expect(start.you).toBe(0);
+    expect(h.of('c', 'start').at(-1)!.you).toBe(1);
+    // commands and reconnects use the new ids
+    h.say('c', {
+      kind: 'command',
+      command: { frame: 0, playerId: 1, seq: 0, type: 'Stop', payload: { ids: [1] } },
+    });
+    expect(h.of('c', 'error')).toHaveLength(0);
+    h.room.disconnect('b');
+    h.say('b2', { kind: 'join', roomId: 'r', name: 'B', clientId: 'client-bbbbbbbb' });
+    expect(h.of('b2', 'start').at(-1)!.you).toBe(0);
+  });
+
   it('de host verschuift naar de laagste menselijke speler; AI-spelers gaan weg als de laatste mens vertrekt', () => {
     const h = harness();
     h.say('a', { kind: 'join', roomId: 'r', name: 'A' });

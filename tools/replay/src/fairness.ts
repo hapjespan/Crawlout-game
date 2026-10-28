@@ -64,6 +64,7 @@ export interface FairnessSummary {
     dominance: number;
     surrender: number;
     project: number;
+    draw: number;
     none: number;
   };
   minMinutes: number;
@@ -75,7 +76,7 @@ export interface FairnessSummary {
 export function summarize(results: readonly MatchResult[]): FairnessSummary {
   const s: FairnessSummary = {
     wins: [0, 0],
-    reasons: { destruction: 0, dominance: 0, surrender: 0, project: 0, none: 0 },
+    reasons: { destruction: 0, dominance: 0, surrender: 0, project: 0, draw: 0, none: 0 },
     minMinutes: Infinity,
     maxMinutes: 0,
     inWindow: 0,

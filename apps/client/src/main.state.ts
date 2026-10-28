@@ -20,6 +20,7 @@ import type { ClientContext } from './main.context.js';
 const STATUS_POLL_MS = 250;
 /** Under-attack alerts are rate limited so a long fight is one toast, not a flood. */
 const ATTACK_ALERT_COOLDOWN_MS = 8000;
+const SNAPSHOT_NOTIFY_MS = 90; // every other snapshot at 20 Hz, with room for jitter
 /** A Kooi with too few guards warns again after this long (the sim lets slaves escape every 25 s while it lasts). */
 const REVOLT_ALERT_COOLDOWN_MS = 20000;
 
@@ -38,6 +39,8 @@ export function wireMatchState(ctx: ClientContext): void {
   const alertListeners = new Set<(a: HudAlert) => void>();
   const alert = (a: HudAlert): void => alertListeners.forEach((l) => l(a));
   let lastAttackAlert = -Infinity;
+  // The HUD rebuilds everything on notify; 20 snapshots a second is more than the eye needs (~10 Hz is plenty).
+  let lastSnapshotNotify = -Infinity;
   // Fog of war: `?fog=0` (or window.crawlout.revealAll(true)) turns it off; otherwise the sim's mask is asked for at
   // FOG_POLL_MS, drawn by the renderer in every material and handed to the minimap.
   ctx.fogOn = fogEnabled(params);
@@ -124,6 +127,7 @@ export function wireMatchState(ctx: ClientContext): void {
       const snap = readSnapshot(buf, ctx.selection);
       ctx.entities = snap.entities;
       ctx.ownCache = null;
+      const selected = ctx.selection.size;
       for (const id of ctx.selection) if (!ctx.entities.has(id)) ctx.selection.delete(id);
       renderer.pushSnapshot(buf);
       renderer.setInspectedIds([...ctx.selection].filter(ctx.isEnemyId));
@@ -147,7 +151,11 @@ export function wireMatchState(ctx: ClientContext): void {
         }
       }
       checkRevolt();
-      notify();
+      const t = performance.now();
+      if (ctx.selection.size !== selected || t - lastSnapshotNotify >= SNAPSHOT_NOTIFY_MS) {
+        lastSnapshotNotify = t;
+        notify();
+      }
     },
     onFog(mask) {
       if (ctx.fogOn) applyFog(mask);
@@ -199,12 +207,14 @@ export function wireMatchState(ctx: ClientContext): void {
           dominance: 'dominantie',
           surrender: 'opgave',
           project: 'het Bouwproject',
+          draw: '',
         }[winner.reason]
       : '';
     mountMatchEnd(endEl, {
       won,
       how,
       ...(survival ? { survival } : {}),
+      ...(winner?.reason === 'draw' ? { draw: true } : {}),
       onMenu: () => location.assign(menuUrl(location)),
       ...(hudSkin ? { skin: hudSkin } : {}),
       skinOn: skinOn && ctx.settings.hudSkin,

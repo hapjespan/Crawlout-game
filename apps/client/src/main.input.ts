@@ -180,7 +180,8 @@ export function wireInput(ctx: ClientContext): void {
   });
 
   // Escape that the HUD did not use (no mode, menu or dialog to close) clears the selection, so a new pick is always free.
-  document.addEventListener('keydown', (e) => {
+  // On window, not document: the HUD's document listener is added later (mountHud) and must run first.
+  window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented || ctx.selection.size === 0) return;
     ctx.selection = new Set();
     notify();

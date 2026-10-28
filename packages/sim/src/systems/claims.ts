@@ -10,9 +10,11 @@ import { heroOf } from '../effects.js';
 import { grantXp } from './hero.js';
 import type { SimContext } from './common.js';
 import {
+  DRAW_WINNER,
   NO_WINNER,
   WIN_DESTRUCTION,
   WIN_DOMINANCE,
+  WIN_DRAW,
   WIN_PROJECT,
   WIN_SURRENDER,
   distToRect2,
@@ -329,6 +331,7 @@ function winRoutes(ctx: SimContext, s: ClaimScratch, census: Census): void {
     } else if (ps.defeated[p] === WIN_SURRENDER) surrendered = true;
   }
   if (aliveCount === 1) declare(ctx, alive, surrendered ? WIN_SURRENDER : WIN_DESTRUCTION);
+  else if (aliveCount === 0) declare(ctx, DRAW_WINNER, WIN_DRAW);
 }
 
 function declare(ctx: SimContext, p: number, reason: number): void {

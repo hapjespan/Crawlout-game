@@ -6,7 +6,7 @@ export const MENU_SCREEN_CSS = `
 .co-hud.co-menu{--m:max(0.56px,calc(0.7 * min(calc(100vw / 1280),calc(100vh / 720))))}
 .co-hud.co-m-endroot{--m:max(0.8px,min(calc(100vw / 1280),calc(100vh / 720)))}
 .co-hud.co-menu{position:fixed;inset:0;z-index:30;pointer-events:auto;
-display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto;padding:${m(24)};
+display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:auto;padding:${m(24)};
 font:${mf(16)}/1.3 var(--font-ui);color:var(--ink);overscroll-behavior:contain}
 .co-menu *{box-sizing:border-box}
 .co-menu[hidden]{display:none}

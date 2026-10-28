@@ -438,6 +438,12 @@ export function AiScreen(props: {
             value: ai.hero,
             onChange: (archetype) => ctl.dispatch({ type: 'ai/hero', archetype }),
           }),
+        ),
+        // Right column: the map, then the AI choices, so the left column stays short enough for START (1000 px).
+        h(
+          'div',
+          null,
+          h(MapPreview, { content }),
           ai.gameType === 'survival'
             ? h(
                 'div',
@@ -486,7 +492,6 @@ export function AiScreen(props: {
                 ),
               ),
         ),
-        h(MapPreview, { content }),
       ),
       h(
         'div',

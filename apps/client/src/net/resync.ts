@@ -43,11 +43,6 @@ export class BundleFeed {
   private lastReleased = -1;
   private paused = false;
 
-  /** Highest frame released to the sim; -1 before the first. */
-  get released(): number {
-    return this.lastReleased;
-  }
-
   pause(): void {
     this.paused = true;
   }
@@ -76,13 +71,5 @@ export class BundleFeed {
     for (const frame of this.store.keys())
       if (frame < this.lastReleased - KEEP_FRAMES) this.store.delete(frame);
     return out;
-  }
-
-  /** First frame the feed waits for (undefined = nothing buffered behind a gap). Lets the UI show a stall. */
-  get gapAt(): number | undefined {
-    const next = this.lastReleased + 1;
-    if (this.store.has(next)) return undefined;
-    for (const f of this.store.keys()) if (f > next) return next;
-    return undefined;
   }
 }

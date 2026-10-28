@@ -111,6 +111,12 @@ export const WIN_SURRENDER = 3;
 /** Win route C, Bouwproject (sim 0.25.0): the countdown of systems/project.ts completed. */
 export const WIN_PROJECT = 4;
 
+/** Every remaining player fell in the same tick (both surrender, both HQs down): nobody wins. */
+export const WIN_DRAW = 7;
+
+/** GlobalState.winner of a draw; distinct from NO_WINNER (match running) and HORDE_WINNER (survival). */
+export const DRAW_WINNER = -2;
+
 /** Globale state: winnaar, reden en frame. */
 export class GlobalState {
   readonly words = new Int32Array(3);

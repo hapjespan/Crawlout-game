@@ -74,10 +74,32 @@ export function roomRejoin(room: RoomInternals, connId: string, playerId: number
 export function roomMaybeStart(room: RoomInternals): void {
   const list = room.sortedPlayers();
   if (list.length < room.minPlayers || !list.every((p) => p.ready)) return;
+  compactPlayerIds(room);
   room.started = true;
   room.seed = room.chooseSeed() >>> 0;
   room.scheduler = new FrameScheduler(room.settings.delayFrames);
   for (const [connId, playerId] of room.conns) room.send(connId, room.startMessage(playerId));
+}
+
+/**
+ * The sim needs playerIds 0..n-1 (spawns[i] belongs to playerId i). A host who left, or a removed AI, leaves a gap in
+ * the lobby; close it at the start so every client can build the sim. The start message carries the new `you`.
+ */
+function compactPlayerIds(room: RoomInternals): void {
+  const order = room.sortedPlayers().map((p) => p.playerId);
+  if (order.every((id, i) => id === i)) return;
+  const to = new Map(order.map((id, i) => [id, i]));
+  const players = [...room.players.values()];
+  const clientIds = [...room.clientIds];
+  room.players.clear();
+  for (const p of players) room.players.set((p.playerId = to.get(p.playerId)!), p);
+  room.clientIds.clear();
+  for (const [id, clientId] of clientIds) room.clientIds.set(to.get(id)!, clientId);
+  room.connOf.clear();
+  for (const [connId, id] of room.conns) {
+    room.conns.set(connId, to.get(id)!);
+    room.connOf.set(to.get(id)!, connId);
+  }
 }
 
 export function roomStartMessage(room: RoomInternals, playerId: number): StartMessage {

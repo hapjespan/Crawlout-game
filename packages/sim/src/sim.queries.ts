@@ -30,6 +30,7 @@ import {
   WIN_DOMINANCE,
   WIN_PROJECT,
   WIN_SURRENDER,
+  WIN_DRAW,
   nearestOwnBuilding,
 } from './systems/common.js';
 import { heroStatus } from './systems/hero.js';
@@ -218,19 +219,19 @@ export function queueOf(sim: Sim, playerId: number): QueueItem[] {
 }
 
 /** De winnaar, of null zolang het potje loopt. */
+const WIN_REASON_NAMES = new Map<number, WinReason>([
+  [WIN_DOMINANCE, 'dominance'],
+  [WIN_SURRENDER, 'surrender'],
+  [WIN_PROJECT, 'project'],
+  [WIN_DRAW, 'draw'],
+]);
+
 export function winnerOf(sim: Sim): SimWinner | null {
   const g = sim.globals;
   if (g.winner === NO_WINNER) return null;
   // survival co-op (sim 0.27.0): the end of a run is no player's win; Sim.survivalStatus().result has it
   if (g.reason === WIN_SURVIVED || g.reason === WIN_OVERRUN) return null;
-  const reason: WinReason =
-    g.reason === WIN_DOMINANCE
-      ? 'dominance'
-      : g.reason === WIN_SURRENDER
-        ? 'surrender'
-        : g.reason === WIN_PROJECT
-          ? 'project'
-          : 'destruction';
+  const reason = WIN_REASON_NAMES.get(g.reason) ?? 'destruction';
   return { playerId: g.winner, reason, frame: g.frame };
 }
 

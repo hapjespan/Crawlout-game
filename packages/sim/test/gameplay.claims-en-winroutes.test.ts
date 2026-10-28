@@ -5,6 +5,7 @@ import { type Sim, createSim, ORDER_GATHER, deserialize } from '../src/index.js'
 import { createOpenMap, cellCenter } from '../src/testing.js';
 import { EVENT_TYPE, OWNER_NEUTRAL } from '@crawlout/protocol';
 import { at, kindOf, play } from './gameplay.helpers.js';
+import { nodeAllowed } from '../src/systems/common.js';
 
 describe('claims en winroutes', () => {
   const CLAIMPAAL = typeByKey('claimpaal');
@@ -140,6 +141,10 @@ describe('claims en winroutes', () => {
     expect(sim.getUnit(free!)!.amount).toBeLessThan(500);
     expect(sim.getUnit(s1)!.order).toBe(ORDER_GATHER);
     expect(sim.getUnit(s1)!.orderTarget).toBe(free);
+    // co-op (survival): a teammate's point does not block the node
+    expect(nodeAllowed(sim, sim.world.resolve(excl!), 1)).toBe(false);
+    sim.world.coop = true;
+    expect(nodeAllowed(sim, sim.world.resolve(excl!), 1)).toBe(true);
   });
 
   it('winroute B: pointsRequired punten gedurende dominance.ticks geeft de winst', () => {
@@ -212,6 +217,14 @@ describe('claims en winroutes', () => {
     expect(sim.getUnit(hq1)).toBeNull();
     expect(sim.winner()).toMatchObject({ playerId: 0, reason: 'destruction' });
     expect(sim.isDefeated(1)).toBe(true);
+  });
+
+  it('Surrender of both players in the same frame: a draw, the match still ends', () => {
+    const sim = createSim(testInit(12));
+    play(sim, 1, at(0, cmd(0, 0, 'Surrender', {}), cmd(0, 1, 'Surrender', {})));
+    expect(sim.winner()).toMatchObject({ reason: 'draw', frame: 0 });
+    expect(sim.winner()!.playerId).not.toBe(0);
+    expect(sim.winner()!.playerId).not.toBe(1);
   });
 
   it('Surrender: de andere speler wint; commando’s van wie opgaf tellen niet meer', () => {

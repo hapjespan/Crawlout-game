@@ -273,7 +273,7 @@ export function playMatch(seed: number, opts: MatchOptions = {}): MatchResult {
   }));
   return {
     seed,
-    winner: w?.playerId ?? null,
+    winner: w && w.reason !== 'draw' ? w.playerId : null,
     reason: w?.reason ?? null,
     frame,
     minutes: (frame + 1) / TICKS_PER_MINUTE,

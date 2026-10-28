@@ -1,4 +1,5 @@
-// Lobby types and the `?mode=` parameter of a session (split off session.ts).
+// Lobby types and the `?mode=` and `?faction=` parameters of a session (split off session.ts).
+import type { GameData } from '@crawlout/data';
 import type {
   ClientMessage,
   DesyncEvent,
@@ -51,4 +52,14 @@ export interface SessionEvents {
   onLobby?(lobby: SessionLobby): void;
   /** Over ws: the socket is up (a join was sent) or went down; a down before the first connect means it never worked. */
   onLink?(status: 'up' | 'down'): void;
+}
+
+/** A faction key if the data knows it, else the default (dwellers). */
+export function knownFaction(data: GameData, wanted: string | null | undefined): string {
+  return data.factions.find((f) => f.key === wanted)?.key ?? 'dwellers';
+}
+
+/** A faction key from a URL parameter if the data knows it, else the default (dwellers). */
+export function factionParam(data: GameData, name: 'faction' | 'aifaction'): string {
+  return knownFaction(data, new URLSearchParams(window.location.search).get(name));
 }

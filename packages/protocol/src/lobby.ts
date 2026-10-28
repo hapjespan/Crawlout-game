@@ -80,7 +80,7 @@ export const ClientMessage = z.discriminatedUnion('kind', [
   // protocol 0.19.0 (besluit fase-0 sectie 25): het archetype van de eigen held, voor de start; zoals setFaction vraagt het opnieuw om ready
   z.object({ kind: z.literal('setHero'), heroArchetype: HeroArchetype }).strict(),
   z.object({ kind: z.literal('setMap'), map: z.string() }).strict(),
-  // Alleen de speler met de laagste playerId (de host van de room) mag settings en AI-spelers zetten.
+  // Alleen de speler met de laagste playerId (de host van de room) mag settings, de map en AI-spelers zetten.
   z.object({ kind: z.literal('setSettings'), settings: MatchSettings }).strict(),
   z.object({ kind: z.literal('addAi'), faction: z.string() }).strict(),
   z.object({ kind: z.literal('removeAi'), playerId: uint }).strict(),

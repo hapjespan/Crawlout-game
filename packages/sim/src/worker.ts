@@ -70,7 +70,12 @@ export type SimWorkerOutbound =
     }
   /** Answer to fog: the fog mask after the last executed frame (its buffers are transferred). */
   | { readonly kind: 'fog'; readonly mask: FogMask }
-  | { readonly kind: 'error'; readonly message: string };
+  /** `request`: the inbound kind that failed, so a caller waiting on a reply (dump) can drop its wait. */
+  | {
+      readonly kind: 'error';
+      readonly message: string;
+      readonly request?: SimWorkerInbound['kind'];
+    };
 
 export interface SimWorkerPort {
   post(msg: SimWorkerOutbound, transfer: ArrayBuffer[]): void;
@@ -101,8 +106,9 @@ export function createSimWorkerCore(port: SimWorkerPort): SimWorkerCore {
   let loaded = false;
   const snapshot = (s: Sim): ArrayBuffer => (view === null ? s.writeSnapshot() : view.write(s));
 
-  const fail = (e: unknown): void => {
-    port.post({ kind: 'error', message: e instanceof Error ? e.message : String(e) }, []);
+  const fail = (e: unknown, request?: SimWorkerInbound['kind']): void => {
+    const message = e instanceof Error ? e.message : String(e);
+    port.post({ kind: 'error', message, ...(request ? { request } : {}) }, []);
   };
 
   const ready = (s: Sim): void => {
@@ -171,7 +177,7 @@ export function createSimWorkerCore(port: SimWorkerPort): SimWorkerCore {
           }
         }
       } catch (e) {
-        fail(e);
+        fail(e, msg.kind);
       }
     },
     step(maxTicks = 1) {

@@ -28,7 +28,7 @@ export function roomHandle(room: RoomInternals, connId: string, msg: ClientMessa
       player.ready = false;
       return room.broadcastLobby();
     case 'setMap':
-      if (room.started) return room.error(connId, 'potje is al gestart');
+      if (!room.hostCheck(connId, playerId)) return;
       room.map = msg.map;
       room.unreadyHumans();
       return room.broadcastLobby();

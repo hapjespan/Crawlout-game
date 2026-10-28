@@ -6,6 +6,8 @@ export {
   WIN_DOMINANCE,
   WIN_SURRENDER,
   WIN_PROJECT,
+  WIN_DRAW,
+  DRAW_WINNER,
   GlobalState,
   Terrain,
   EntityIndex,

@@ -86,7 +86,7 @@ export function nodeAllowed(ctx: SimContext, node: number, p: number): boolean {
     const dx = w.x[node]! - w.x[pt]!;
     const dy = w.y[node]! - w.y[pt]!;
     if (dx * dx + dy * dy > r2) continue;
-    if (o === p) return true;
+    if (o === p || w.coop) return true; // co-op: a teammate's point does not block
     blocked = true;
   }
   return !blocked;

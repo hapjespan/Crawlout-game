@@ -108,6 +108,9 @@ export function loadOrder(ctx: SimContext, i: number, o: number): void {
   g.cargoRank[k] = g.rank[i]!;
   g.cargoKills[k] = g.kills[i]!;
   g.cargoN[t] = g.cargoN[t]! + 1;
+  // the cargo slot keeps no carry; bank it so boarding does not destroy scrap
+  // shortcut: the transport acts as a depot for that one load, give cargo its own carry slot if that gets abused
+  ctx.ps.scrap[p] = ctx.ps.scrap[p]! + w.carry[i]!;
   stopMoving(ctx, i);
   w.clearOrders(i);
   w.free(i);

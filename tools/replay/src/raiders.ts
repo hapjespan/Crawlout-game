@@ -32,6 +32,7 @@ export interface RaiderSummary {
     dominance: number;
     surrender: number;
     project: number;
+    draw: number;
     none: number;
   };
   /** Decided before minute 12, and of those won by the Raiders. */
@@ -71,7 +72,7 @@ export function raiderSummary(rows: readonly { raider: number; r: MatchResult }[
     dwellerWins: 0,
     none: 0,
     raiderWinsAs: [0, 0],
-    reasons: { destruction: 0, dominance: 0, surrender: 0, project: 0, none: 0 },
+    reasons: { destruction: 0, dominance: 0, surrender: 0, project: 0, draw: 0, none: 0 },
     early: 0,
     earlyRaiders: 0,
     inWindow: 0,

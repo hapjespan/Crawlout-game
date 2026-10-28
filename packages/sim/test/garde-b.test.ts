@@ -155,6 +155,18 @@ describe('Garde: the Vertibird (item 5)', () => {
     expect(w.flowField[v]).toBe(NO_FIELD); // it never took a flow field
   });
 
+  it('Load banks the scrap a boarding unit carries', () => {
+    const sim = sim2();
+    const vId = unit(sim, 'vertibird', 0, 30, 30);
+    const id = unit(sim, 'initiate_wacht', 0, 28, 30);
+    sim.world.carry[ix(sim, id)] = 7;
+    const scrap0 = sim.ps.scrap[0]!;
+    run(sim, 1, [cmd(sim.frame, 0, 'Load', { ids: [id], transportId: vId })]);
+    run(sim, 120);
+    expect(sim.garde.cargoN[ix(sim, vId)]).toBe(1);
+    expect(sim.ps.scrap[0]).toBe(scrap0 + 7);
+  });
+
   it('Load, capacity, pop, Unload at a point, serialize, and the cargo dies with it', () => {
     const sim = sim2();
     const w = sim.world;
