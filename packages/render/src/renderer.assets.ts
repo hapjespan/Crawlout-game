@@ -90,6 +90,7 @@ export function setupAssets(c: SceneStage) {
     state.warmDrawPending = opts.warmDraw !== false;
   };
   const scheduleWarmUp = (): void => {
+    if (state.disposed) return;
     clearTimeout(state.warmTimer);
     state.warmTimer = setTimeout(() => {
       warmUp().catch((err: unknown) => console.warn('[render] pipeline warm-up failed', err));

@@ -202,10 +202,11 @@ export class TerrainLayer {
   /**
    * Levels the ground under building footprints (terrainPlatforms.ts). Give the whole current list every call (cheap
    * when nothing changed): platforms that are new, moved or gone are applied or taken away, and the field, its
-   * occlusion, the chunk meshes and the height texture follow in the affected region. Returns true when the ground
-   * changed (the caller re-reads what stands on it: props, say). Without chunks (subdivide 0) there are no platforms.
-   * With `budgetMs` the work of one call stops after about that long (at least one region is done) and carries on in the
-   * next call, so a map full of buildings does not cost one long frame; the stored platforms are always the latest.
+   * occlusion, the chunk meshes and the height texture follow in the affected region. Returns true on the call that
+   * finishes levelling (the caller re-reads what stands on it once: props, say). Without chunks (subdivide 0) there are
+   * no platforms. With `budgetMs` the work of one call stops after about that long (at least one region is done) and
+   * carries on in the next call, so a map full of buildings does not cost one long frame; the stored platforms are
+   * always the latest.
    */
   setPlatforms(list: readonly PlatformSpec[], budgetMs = Infinity): boolean {
     const field = this.field;
@@ -238,7 +239,7 @@ export class TerrainLayer {
       this.levelRegion(this.pending.shift()!);
       if (performance.now() - start > budgetMs) break;
     }
-    return true;
+    return this.pending.length === 0;
   }
 
   /** The ground before the platforms: the bed-cut heights, else what the map delivered. */

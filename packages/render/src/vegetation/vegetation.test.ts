@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { Scene, Vector3 } from 'three/webgpu';
+import { float } from 'three/tsl';
 import { buildGroundMap } from '../terrain/groundMap.js';
 import { WATER_CELL } from '../water/waterMask.js';
+import { CHUNK_M, VegetationLayer } from './vegetationLayer.js';
 import { grassTuft, reedClump, shrub, weed } from './vegetationMeshes.js';
 import {
   CROSSING_TREE_CLEAR_M,
@@ -10,6 +13,7 @@ import {
   OBJECTIVE_TREE_CLEAR_M,
   scatterVegetation,
   SPECIES,
+  type Species,
 } from './vegetationScatter.js';
 
 // 160 m square: a river along x = 10..13, an impassable ridge strip along x = 100..103, flat elsewhere.
@@ -158,5 +162,43 @@ describe('vegetation meshes', () => {
       for (let i = 0; i < n.count; i++)
         expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 4);
     }
+  });
+});
+
+describe('vegetation clearings', () => {
+  it('re-places only the chunks near a footprint that came, went or moved', () => {
+    // One grass tuft in the middle of each of ten chunks along x; heightAt counts the plants a rebuild places.
+    let placed = 0;
+    const layer = new VegetationLayer(new Scene(), {
+      lightDir: new Vector3(0, 1, 0),
+      time: float(0),
+      windStrength: float(1),
+      heightAt: () => (placed++, 0),
+    });
+    const instances = Object.fromEntries(SPECIES.map((s) => [s, new Float32Array(0)])) as Record<
+      Species,
+      Float32Array
+    >;
+    instances.grass = new Float32Array(10 * INSTANCE_STRIDE);
+    for (let k = 0; k < 10; k++) {
+      instances.grass[k * INSTANCE_STRIDE] = (k + 0.5) * CHUNK_M;
+      instances.grass[k * INSTANCE_STRIDE + 1] = CHUNK_M / 2;
+    }
+    layer.set({ instances, trees: [] });
+    // On the border of chunks 0 and 1, and of chunks 7 and 8: each touches two chunks and clears none of their plants.
+    const near = { x: CHUNK_M, z: CHUNK_M / 2, hx: 1, hz: 1 };
+    const far = { x: 8 * CHUNK_M, z: CHUNK_M / 2, hx: 1, hz: 1 };
+    placed = 0;
+    layer.setClearings([near]);
+    expect(placed).toBe(2);
+    placed = 0;
+    layer.setClearings([{ ...near }]);
+    expect(placed).toBe(0);
+    placed = 0;
+    layer.setClearings([near, far]);
+    expect(placed).toBe(2);
+    placed = 0;
+    layer.setClearings([far]); // near goes
+    expect(placed).toBe(2);
   });
 });

@@ -62,6 +62,8 @@ export interface RendererState {
   terrainTexture: Texture | null;
   terrainGeneration: number;
   warmTimer: ReturnType<typeof setTimeout> | undefined;
+  /** dispose() ran: asset loads still in flight must not touch the renderer or the scene. */
+  disposed: boolean;
   warmDrawPending: boolean;
   warmDraws: number;
   buildingStatuses: BuildingAssetStatus[];
@@ -100,6 +102,7 @@ export function newRendererState(): RendererState {
     terrainTexture: null,
     terrainGeneration: 0,
     warmTimer: undefined,
+    disposed: false,
     warmDrawPending: false,
     warmDraws: 0,
     buildingStatuses: [],

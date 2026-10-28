@@ -292,7 +292,7 @@ export function setupFrame(c: TerrainStage) {
     units.update(frame, camera, decals);
     rigid.update(frame, camera, decals, t);
     structures.update(frame, camera, decals);
-    if (opts.occlusionFade !== false) occlusion.update(frame, camera.position, Math.min(dt, 0.1));
+    if (opts.occlusionFade !== false) occlusion.update(frame, camera, Math.min(dt, 0.1));
     const preview = state.preview;
     if (preview) {
       const f = footprints.get(preview.typeId);

@@ -99,6 +99,9 @@ export interface ClearingRect {
   hz: number;
 }
 
+const sameRect = (a: ClearingRect, b: ClearingRect): boolean =>
+  a.x === b.x && a.z === b.z && a.hx === b.hx && a.hz === b.hz;
+
 interface Chunk {
   species: Species;
   /** Indices (instance numbers) into the species' scatter array. */
@@ -164,13 +167,22 @@ export class VegetationLayer {
     for (const c of this.chunks) this.build(c);
   }
 
-  /** Building footprints: plants inside one (plus CLEARING_MARGIN_M) are hidden, the chunks they touch re-placed. */
+  /**
+   * Building footprints: plants inside one (plus CLEARING_MARGIN_M) are hidden. Only the chunks near a footprint that
+   * came, went or moved since the last call are re-placed.
+   */
   setClearings(rects: readonly ClearingRect[]): void {
+    const old = this.clearings;
     this.clearings = rects.map((r) => ({ ...r }));
     const reach = CHUNK_M / 2 + CLEARING_MARGIN_M + 4; // the levelled border reaches past the footprint
+    const changed = [
+      ...rects.filter((r) => !old.some((o) => sameRect(o, r))),
+      ...old.filter((o) => !rects.some((r) => sameRect(o, r))),
+    ];
+    if (changed.length === 0) return;
     for (const c of this.chunks)
       if (
-        rects.some(
+        changed.some(
           (r) =>
             Math.abs(r.x - c.center.x) < r.hx + reach && Math.abs(r.z - c.center.z) < r.hz + reach,
         )
@@ -272,8 +284,15 @@ export class VegetationLayer {
       const y = this.opts.heightAt(x, z) - SINK;
       lo = Math.min(lo, y);
       hi = Math.max(hi, y);
-      pos.set([x, y, z, d[o + 2]!], count * 4);
-      vars.set([d[o + 3]!, d[o + 4]!, d[o + 5]!, d[o + 6]!], count * 4);
+      const w = count * 4;
+      pos[w] = x;
+      pos[w + 1] = y;
+      pos[w + 2] = z;
+      pos[w + 3] = d[o + 2]!;
+      vars[w] = d[o + 3]!;
+      vars[w + 1] = d[o + 4]!;
+      vars[w + 2] = d[o + 5]!;
+      vars[w + 3] = d[o + 6]!;
       count++;
     }
     c.pos!.needsUpdate = true;

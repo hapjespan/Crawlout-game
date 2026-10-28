@@ -97,12 +97,23 @@ describe('TerrainLayer.setPlatforms', () => {
     const eager = layer();
     eager.setPlatforms(many);
     const slow = layer();
-    expect(slow.setPlatforms(many, 0)).toBe(true); // a budget of 0 still does one region
+    expect(slow.setPlatforms(many, 0)).toBe(false); // a budget of 0 still does one region, but more are queued
     let calls = 1;
-    while (slow.setPlatforms(many, 0)) calls++;
+    while (!slow.setPlatforms(many, 0)) calls++;
     expect(calls).toBeGreaterThan(1);
     expect(slow.setPlatforms(many, 0)).toBe(false);
     for (const p of many) expect(slow.heightAt(p.x, p.z)).toBeCloseTo(eager.heightAt(p.x, p.z), 5);
+  });
+
+  it('signals the relayout once per batch, on the frame the queue drains', () => {
+    // The frame loop: every frame hands the whole list with a budget, and re-reads props and plants on true.
+    const l = layer();
+    const three = [house(1, 20, 20), house(2, 50, 70), house(3, 75, 30)];
+    const signals: number[] = [];
+    for (let frame = 0; frame < 10; frame++) if (l.setPlatforms(three, 0)) signals.push(frame);
+    expect(signals).toEqual([2]);
+    for (const p of three)
+      expect(l.heightAt(p.x - 3, p.z)).toBeCloseTo(l.heightAt(p.x + 3, p.z), 4);
   });
 
   it('moves a platform: the old place is restored, the new one levelled', () => {

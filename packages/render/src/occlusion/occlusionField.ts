@@ -14,11 +14,14 @@
 import {
   ClampToEdgeWrapping,
   DataTexture,
+  Frustum,
   LinearFilter,
+  Matrix4,
   RGFormat,
+  Sphere,
   UnsignedByteType,
   Vector4,
-  type Vector3,
+  type Camera,
 } from 'three/webgpu';
 import {
   Discard,
@@ -51,6 +54,8 @@ const LIFT_CLAIM = 2;
 const CLAIM_WIDEN_M = 1.5;
 /** Longest reach (m) in front of a focus: a near-horizontal camera never fades half the forest. */
 const MAX_REACH_M = 16;
+/** A focus farther than this (m) outside the view cannot fade anything in it: its strip plus a crown's height. */
+const CULL_RADIUS_M = MAX_REACH_M + 8;
 export const FADE_IN_S = 0.2;
 export const FADE_OUT_S = 0.45;
 /** Most of an occluder's pixels the dither takes away. */
@@ -141,6 +146,9 @@ export class OcclusionField {
   /** Texel box that still holds a fade (i0, j0, i1, j1), or null. */
   private active: [number, number, number, number] | null = null;
   private readonly focus = { x: 0, y: 0, z: 0, lift: 0, widen: 0 };
+  private readonly projView = new Matrix4();
+  private readonly frustum = new Frustum();
+  private readonly sphere = new Sphere(undefined, CULL_RADIUS_M);
 
   constructor() {
     this.bytes = new Uint8Array(FIELD_TEXELS * FIELD_TEXELS * 2);
@@ -169,9 +177,17 @@ export class OcclusionField {
   }
 
   /** Stamps the frame's units and claim flags and eases the field towards it. Call once per frame. */
-  update(frame: InterpolatedFrame, cam: Vector3, dt: number): void {
+  update(frame: InterpolatedFrame, camera: Camera, dt: number): void {
     const n = FIELD_TEXELS;
-    let box = this.active;
+    this.projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.projView);
+    const cam = camera.position;
+    // Last frame's live box joins this frame's stamps, so a texel whose focus left the view still fades out.
+    const prev = this.active;
+    let i0 = prev ? prev[0] : n;
+    let j0 = prev ? prev[1] : n;
+    let i1 = prev ? prev[2] : -1;
+    let j1 = prev ? prev[3] : -1;
     const f = this.focus;
     for (let i = 0; i < frame.count; i++) {
       if ((frame.flags[i]! & ENTITY_FLAG.dead) !== 0) continue;
@@ -181,26 +197,27 @@ export class OcclusionField {
       f.x = frame.x[i]!;
       f.y = frame.y[i]!;
       f.z = frame.z[i]!;
+      this.sphere.center.set(f.x, f.y, f.z);
+      if (!this.frustum.intersectsSphere(this.sphere)) continue;
       f.lift = claim ? LIFT_CLAIM : LIFT_UNIT;
       f.widen = claim ? CLAIM_WIDEN_M : 0;
       const b = stampFocus(this.target, n, this.rect, f, cam);
-      if (b)
-        box = box
-          ? [
-              Math.min(box[0], b[0]),
-              Math.min(box[1], b[1]),
-              Math.max(box[2], b[2]),
-              Math.max(box[3], b[3]),
-            ]
-          : b;
+      if (!b) continue;
+      i0 = Math.min(i0, b[0]);
+      j0 = Math.min(j0, b[1]);
+      i1 = Math.max(i1, b[2]);
+      j1 = Math.max(j1, b[3]);
     }
-    if (!box) return;
+    if (i1 < 0) return;
     const up = dt / FADE_IN_S;
     const down = dt / FADE_OUT_S;
-    let next: [number, number, number, number] | null = null;
+    let ni0 = n;
+    let nj0 = n;
+    let ni1 = -1;
+    let nj1 = -1;
     let changed = false;
-    for (let j = box[1]; j <= box[3]; j++)
-      for (let i = box[0]; i <= box[2]; i++) {
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
         let live = false;
         for (let ch = 0; ch < 2; ch++) {
           const o = (j * n + i) * 2 + ch;
@@ -218,17 +235,14 @@ export class OcclusionField {
           }
           if (e > 0) live = true;
         }
-        if (live)
-          next = next
-            ? [
-                Math.min(next[0], i),
-                Math.min(next[1], j),
-                Math.max(next[2], i),
-                Math.max(next[3], j),
-              ]
-            : [i, j, i, j];
+        if (live) {
+          if (i < ni0) ni0 = i;
+          if (i > ni1) ni1 = i;
+          if (j < nj0) nj0 = j;
+          nj1 = j;
+        }
       }
-    this.active = next;
+    this.active = ni1 < 0 ? null : [ni0, nj0, ni1, nj1];
     if (changed) this.texture.needsUpdate = true;
   }
 

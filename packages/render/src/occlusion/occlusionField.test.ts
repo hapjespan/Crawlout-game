@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three/webgpu';
+import { PerspectiveCamera } from 'three/webgpu';
 import { createInterpolatedFrame } from '../snapshot/interpolate.js';
 import { FADE_IN_S, FIELD_TEXELS, OcclusionField, stampFocus } from './occlusionField.js';
 
@@ -28,6 +28,15 @@ describe('occlusion field', () => {
     expect(at(t, 100.5, 104.5, 0)).toBeGreaterThan(0.9);
   });
 
+  const lookingAt = (x: number, y: number, z: number): PerspectiveCamera => {
+    const c = new PerspectiveCamera(45, 1.6, 0.5, 2000);
+    c.position.set(cam.x, cam.y, cam.z);
+    c.lookAt(x, y, z);
+    c.updateMatrixWorld();
+    return c;
+  };
+  const view = lookingAt(focus.x, 0, focus.z);
+
   it('eases in over time instead of popping', () => {
     const field = new OcclusionField();
     field.setBounds({ minX: 0, maxX: N, minZ: 0, maxZ: N });
@@ -38,13 +47,33 @@ describe('occlusion field', () => {
     frame.z[0] = 100.5;
     const bytes = field.texture.image.data as Uint8Array;
     const texel = (104 * N + 100) * 2;
-    field.update(frame, new Vector3(cam.x, cam.y, cam.z), FADE_IN_S / 2);
+    field.update(frame, view, FADE_IN_S / 2);
     expect(bytes[texel]).toBeGreaterThan(100);
     expect(bytes[texel]).toBeLessThan(155);
-    field.update(frame, new Vector3(cam.x, cam.y, cam.z), FADE_IN_S);
+    field.update(frame, view, FADE_IN_S);
     expect(bytes[texel]).toBe(255);
     frame.count = 0;
-    field.update(frame, new Vector3(cam.x, cam.y, cam.z), 0.1);
+    field.update(frame, view, 0.1);
+    expect(bytes[texel]).toBeGreaterThan(0);
+    expect(bytes[texel]).toBeLessThan(255);
+  });
+
+  it('skips a focus out of view, but still fades out what it left behind', () => {
+    const field = new OcclusionField();
+    field.setBounds({ minX: 0, maxX: N, minZ: 0, maxZ: N });
+    const frame = createInterpolatedFrame(4);
+    frame.count = 1;
+    frame.typeId[0] = 0xffff;
+    frame.x[0] = 100.5;
+    frame.z[0] = 100.5;
+    const bytes = field.texture.image.data as Uint8Array;
+    const texel = (104 * N + 100) * 2;
+    const away = lookingAt(cam.x, 0, 400); // the unit is behind this camera
+    field.update(frame, away, FADE_IN_S);
+    expect(bytes[texel]).toBe(0);
+    field.update(frame, view, FADE_IN_S);
+    expect(bytes[texel]).toBe(255);
+    field.update(frame, away, 0.1);
     expect(bytes[texel]).toBeGreaterThan(0);
     expect(bytes[texel]).toBeLessThan(255);
   });

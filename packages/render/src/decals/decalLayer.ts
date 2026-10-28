@@ -282,8 +282,20 @@ export class DecalLayer {
     this.n = 0;
   }
 
-  /** Adds one decal (a circle may carry a progress `arc`). x, z, halfX, halfZ in meters. Silently drops decals beyond capacity. */
-  push(x: number, z: number, halfX: number, halfZ: number, s: DecalStyle, arc?: DecalArc): void {
+  /**
+   * Adds one decal (a circle may carry a progress `arc`). x, z, halfX, halfZ in meters. `ringWidth` and `fillEdge`
+   * override the style's without a new style object per call. Silently drops decals beyond capacity.
+   */
+  push(
+    x: number,
+    z: number,
+    halfX: number,
+    halfZ: number,
+    s: DecalStyle,
+    arc?: DecalArc,
+    ringWidth = s.ringWidth,
+    fillEdge = s.fillEdge ?? 0,
+  ): void {
     const k = this.n;
     if (k >= this.capacity) return;
     this.n = k + 1;
@@ -298,12 +310,12 @@ export class DecalLayer {
     a[o + 3] = halfZ;
     b[o] = s.shadow;
     b[o + 1] = s.ring;
-    b[o + 2] = s.ringWidth;
+    b[o + 2] = ringWidth;
     b[o + 3] = s.fill;
     c[o] = s.grid;
     c[o + 1] = s.color;
     c[o + 2] = s.shape;
-    c[o + 3] = s.fillEdge ?? 0;
+    c[o + 3] = fillEdge;
     d[o] = arc?.fraction ?? 0;
     d[o + 1] = arc?.color ?? 0;
     d[o + 2] = arc?.mode ?? 0;
@@ -324,11 +336,7 @@ export class DecalLayer {
     style: DecalStyle,
     maskLayer = -1,
   ): void {
-    this.push(x, z, halfX + margin, halfZ + margin, {
-      ...style,
-      ringWidth: margin,
-      fillEdge: maskLayer + 1,
-    });
+    this.push(x, z, halfX + margin, halfZ + margin, style, undefined, margin, maskLayer + 1);
   }
 
   /**

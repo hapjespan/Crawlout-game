@@ -234,6 +234,7 @@ export function buildRendererApi(c: FrameStage): CrawloutRenderer {
       vegetation: vegetation.counts(),
     }),
     dispose() {
+      state.disposed = true;
       clearTimeout(state.warmTimer);
       void gpu.setAnimationLoop(null);
       resizeObserver.disconnect();
@@ -245,6 +246,7 @@ export function buildRendererApi(c: FrameStage): CrawloutRenderer {
       rigidUnits.dispose();
       rigid.dispose();
       state.buildingGeneration++;
+      state.propGeneration++; // a prop load in flight then drops its result
       structures.dispose();
       state.buildingLayers?.dispose();
       props.dispose();
